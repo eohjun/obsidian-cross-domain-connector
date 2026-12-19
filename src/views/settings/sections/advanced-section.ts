@@ -88,13 +88,35 @@ export class AdvancedSection {
         button
           .setButtonText('Reset')
           .setWarning()
-          .onClick(async () => {
-            if (confirm('Are you sure you want to reset all settings to default?')) {
-              await this.plugin.resetSettings();
-              this.containerEl.empty();
-              this.plugin.settingTab?.display();
-              new Notice('Settings reset to default');
-            }
+          .onClick(() => {
+            const tab = this.plugin.settingTab;
+            if (!tab || tab.containerEl !== this.containerEl || !button.buttonEl.isConnected || button.buttonEl.disabled) return;
+
+            const target = this.plugin.settings;
+            button.setDisabled(true);
+            const question = new Setting(this.containerEl)
+              .setName('Reset all settings to defaults?')
+              .setDesc('This will also clear saved API keys.');
+
+            // Removing this specific row consumes the decision, even for queued clicks.
+            const dismiss = () => {
+              if (!question.settingEl.isConnected || !this.containerEl.contains(question.settingEl)) return false;
+              question.settingEl.remove();
+              button.setDisabled(false);
+              return true;
+            };
+            question.addButton((cancel) => {
+              cancel.setButtonText('Cancel').onClick(() => {
+                if (dismiss()) button.buttonEl.focus();
+              });
+              cancel.buttonEl.focus();
+            });
+            question.addButton((approve) => {
+              approve.setButtonText('Confirm reset').setWarning().onClick(async () => {
+                if (!dismiss() || this.plugin.settings !== target || this.plugin.settingTab !== tab) return;
+                await tab.resetFromButton(button);
+              });
+            });
           });
       });
   }
