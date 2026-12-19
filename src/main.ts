@@ -168,8 +168,11 @@ export default class CrossDomainConnectorPlugin extends Plugin {
     const data = await this.loadData();
     const previousModel = (data as Partial<CDCSettings> | null)?.ai?.model;
     this.settings = migrateSettings(data || {});
-    if (data?.ai && previousModel !== this.settings.ai.model) {
-      await this.saveData(this.settings);
+    if (previousModel && previousModel !== this.settings.ai.model) {
+      const { model, reasoningEffort } = this.settings.ai;
+      const ai = { ...data.ai, model };
+      if (reasoningEffort) ai.reasoningEffort = reasoningEffort;
+      await this.saveData({ ...data, ai });
     }
   }
 

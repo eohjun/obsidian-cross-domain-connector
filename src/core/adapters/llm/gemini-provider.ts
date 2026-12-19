@@ -16,6 +16,7 @@ import {
   buildGeminiBody,
   parseGeminiResponse,
   getGeminiGenerateUrl,
+  getGeminiHeaders,
 } from 'obsidian-llm-shared';
 
 export class GeminiProvider extends BaseProvider {
@@ -33,9 +34,9 @@ export class GeminiProvider extends BaseProvider {
         temperature: request.temperature,
       });
 
-      const url = getGeminiGenerateUrl(this.modelId, this.apiKey);
+      const url = getGeminiGenerateUrl(this.modelId);
 
-      const json = await this.httpRequest(url, {}, body);
+      const json = await this.httpRequest(url, getGeminiHeaders(this.apiKey), body);
 
       const result = parseGeminiResponse(json);
       if (!result.success) {

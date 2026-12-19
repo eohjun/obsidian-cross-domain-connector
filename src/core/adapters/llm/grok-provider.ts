@@ -1,11 +1,4 @@
-/**
- * GrokProvider — 공유 빌더/파서 사용
- *
- * 공유 패키지가 처리:
- * - Reasoning 모델 감지 (grok-4-1-fast)
- * - max_completion_tokens vs max_tokens 분기
- * - Reasoning 모델 temperature 차단
- */
+/** Grok requests use the shared chat completions contract. */
 
 import {
   BaseProvider,
@@ -22,6 +15,10 @@ import {
 const GROK_API_URL = `${AI_PROVIDERS.grok.endpoint}/chat/completions`;
 
 export class GrokProvider extends BaseProvider {
+  constructor(apiKey: string, modelId: string, private readonly reasoningEffort?: 'none') {
+    super(apiKey, modelId);
+  }
+
   async generate(request: GenerateRequest): Promise<GenerateResponse> {
     if (!this.apiKey) {
       return {
@@ -32,6 +29,7 @@ export class GrokProvider extends BaseProvider {
 
     try {
       const body = buildGrokBody(request.messages, this.modelId, {
+        reasoningEffort: this.reasoningEffort,
         maxTokens: request.maxTokens,
         temperature: request.temperature,
       });

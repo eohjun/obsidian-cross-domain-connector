@@ -5,7 +5,7 @@
 
 import type { AIProvider } from './core/application/services/ai-service';
 import type { ClassificationMethod } from './core/domain/interfaces/domain-classifier';
-import { AI_PROVIDERS, getModelsByProvider, isDeprecatedModel, getModelConfig, getProviderConfig } from 'obsidian-llm-shared';
+import { AI_PROVIDERS, getModelsByProvider, migrateModelSelection, getProviderConfig } from 'obsidian-llm-shared';
 
 // =============================================================================
 // Settings Interface
@@ -26,6 +26,7 @@ export interface AISettings {
   provider: AIProvider;
   apiKeys: Partial<Record<AIProvider, string>>;
   model: string;
+  reasoningEffort?: 'none';
 }
 
 export interface DiscoverySettings {
@@ -200,9 +201,7 @@ export function validateSettings(settings: CDCSettings): string[] {
 /**
  * 설정 마이그레이션
  *
- * Drops deprecated model ids (e.g. gemini-2.0-flash retiring 2026-06-01)
- * by swapping in the lib's current default for that provider so the
- * plugin keeps working past the upstream retire date.
+ * Preserve custom IDs and any saved Grok non-reasoning choice.
  */
 export function migrateSettings(oldSettings: Partial<CDCSettings>): CDCSettings {
   const merged: CDCSettings = {
@@ -217,14 +216,8 @@ export function migrateSettings(oldSettings: Partial<CDCSettings>): CDCSettings 
     advanced: { ...DEFAULT_SETTINGS.advanced, ...oldSettings.advanced },
   };
 
-  // Deprecated model id migration (lib v1.3.0+ exposes isDeprecatedModel).
-  if (isDeprecatedModel(merged.ai.model) || getModelConfig(merged.ai.model)?.provider !== merged.ai.provider) {
-    const fallback = getProviderConfig(merged.ai.provider)?.defaultModel;
-    if (fallback) {
-      console.warn(`[cross-domain-connector] Migrated invalid model ${merged.ai.model} → ${fallback}`);
-      merged.ai.model = fallback;
-    }
-  }
-
+  const { provider } = merged.ai;
+  const model = oldSettings.ai?.model || getProviderConfig(provider)?.defaultModel || merged.ai.model;
+  Object.assign(merged.ai, migrateModelSelection(provider, model));
   return merged;
 }

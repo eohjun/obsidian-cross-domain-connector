@@ -33,6 +33,7 @@ export class AISection {
           .onChange(async (value) => {
             this.plugin.settings.ai.provider = value as AIProvider;
             this.plugin.settings.ai.model = AI_PROVIDERS[this.plugin.settings.ai.provider].defaultModel;
+            delete this.plugin.settings.ai.reasoningEffort;
             await this.plugin.saveSettings();
             // 설정 화면 새로고침
             this.containerEl.empty();
@@ -51,10 +52,15 @@ export class AISection {
         models.forEach((model) => {
           dropdown.addOption(model.id, `${model.name}${model.description ? ` - ${model.description}` : ''}`);
         });
+        const current = this.plugin.settings.ai.model;
+        if (!models.some((model) => model.id === current)) {
+          dropdown.addOption(current, current + ' (custom, price unknown)');
+        }
         dropdown
-          .setValue(this.plugin.settings.ai.model)
+          .setValue(current)
           .onChange(async (value) => {
             this.plugin.settings.ai.model = value;
+            delete this.plugin.settings.ai.reasoningEffort;
             await this.plugin.saveSettings();
           });
       });

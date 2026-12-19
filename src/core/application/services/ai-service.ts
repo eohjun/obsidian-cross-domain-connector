@@ -9,7 +9,7 @@ import { OpenAIProvider } from '../../adapters/llm/openai-provider';
 import { GeminiProvider } from '../../adapters/llm/gemini-provider';
 import { GrokProvider } from '../../adapters/llm/grok-provider';
 import { isReasoningModel } from '../../domain/constants/model-configs';
-import { AI_PROVIDERS, getAnthropicHeaders, getOpenAIHeaders, getGrokHeaders } from 'obsidian-llm-shared';
+import { AI_PROVIDERS, getAnthropicHeaders, getOpenAIHeaders, getGrokHeaders, getGeminiHeaders } from 'obsidian-llm-shared';
 import { requestUrl } from 'obsidian';
 
 export type AIProvider = 'claude' | 'openai' | 'gemini' | 'grok';
@@ -18,6 +18,7 @@ export interface AISettings {
   provider: AIProvider;
   apiKeys: Partial<Record<AIProvider, string>>;
   model: string;
+  reasoningEffort?: 'none';
 }
 
 export interface AIResponse {
@@ -100,7 +101,7 @@ export class AIService {
       case 'gemini':
         return new GeminiProvider(apiKey, this.settings.model);
       case 'grok':
-        return new GrokProvider(apiKey, this.settings.model);
+        return new GrokProvider(apiKey, this.settings.model, this.settings.reasoningEffort);
       default:
         throw new Error(`Unknown provider: ${this.settings.provider}`);
     }
@@ -211,7 +212,7 @@ export async function testApiKey(
       grok: getGrokHeaders,
     };
     const res = await requestUrl(provider === 'gemini'
-      ? { url: `${url}?key=${apiKey}`, method: 'GET' }
+      ? { url, method: 'GET', headers: getGeminiHeaders(apiKey) }
       : { url, method: 'GET', headers: headers[provider](apiKey) });
     const valid = Array.isArray(provider === 'gemini' ? res.json?.models : res.json?.data);
 
