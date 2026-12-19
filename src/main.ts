@@ -4,7 +4,7 @@
  */
 
 import { Plugin, TFile, normalizePath } from 'obsidian';
-import { CDCSettings, DEFAULT_SETTINGS, migrateSettings, SerendipityCache, hydrateSerendipityCache, DeepSerendipityCache } from './types';
+import { CDCSettings, migrateSettings, SerendipityCache, hydrateSerendipityCache, DeepSerendipityCache } from './types';
 
 // Views
 import { CDCMainView, VIEW_TYPE_CDC } from './views/main-view';
@@ -31,7 +31,7 @@ import { VaultEmbeddingsReader } from './core/adapters/embeddings/vault-embeddin
 import { LinkCreationService } from './core/application/services/link-creation-service';
 
 export default class CrossDomainConnectorPlugin extends Plugin {
-  settings!: CDCSettings;
+  declare settings: CDCSettings;
   settingTab: CDCSettingTab | null = null;
 
   private aiService: AIService | null = null;
@@ -168,7 +168,7 @@ export default class CrossDomainConnectorPlugin extends Plugin {
     const data = await this.loadData();
     const previousModel = (data as Partial<CDCSettings> | null)?.ai?.model;
     this.settings = migrateSettings(data || {});
-    if (previousModel && previousModel !== this.settings.ai.model) {
+    if (data?.ai && previousModel !== this.settings.ai.model) {
       await this.saveData(this.settings);
     }
   }
@@ -231,7 +231,7 @@ export default class CrossDomainConnectorPlugin extends Plugin {
   }
 
   async resetSettings(): Promise<void> {
-    this.settings = { ...DEFAULT_SETTINGS };
+    this.settings = migrateSettings({});
     await this.saveSettings();
   }
 

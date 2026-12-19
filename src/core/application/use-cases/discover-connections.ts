@@ -73,6 +73,8 @@ export class DiscoverConnectionsUseCase {
     let skipLowSimilarity = 0, skipLowSerendipity = 0, classifyErrors = 0;
     let skipAlreadyLinked = 0;
 
+    const sourcePath = this.classificationService.getPathByNoteId(sourceNoteId);
+
     // 4. 각 노트와 비교
     for (const [targetNoteId, targetEmbedding] of allEmbeddings) {
       // 자기 자신 스킵
@@ -96,10 +98,19 @@ export class DiscoverConnectionsUseCase {
         }
       }
 
-      // 소스 노트 경로 가져오기
-      const sourcePath = this.classificationService.getPathByNoteId(sourceNoteId);
+      // Reject weak pairs before resolving links or reading metadata.
+      let similarity: number;
+      try {
+        similarity = this.cosineSimilarity(sourceEmbedding.embedding, targetEmbedding.embedding);
+      } catch {
+        classifyErrors++;
+        continue;
+      }
+      if (similarity < this.options.minSimilarity) {
+        skipLowSimilarity++;
+        continue;
+      }
 
-      // 이미 연결된 노트 제외 (Option A: 완전 제외)
       if (sourcePath && targetPath && this.isAlreadyLinked(sourcePath, targetPath)) {
         skipAlreadyLinked++;
         continue;
@@ -115,18 +126,6 @@ export class DiscoverConnectionsUseCase {
         // 6. 같은 도메인이면 스킵 (Cross-Domain만 찾음)
         if (sourceNoteDomain.primaryDomain === targetNoteDomain.primaryDomain) {
           skipSameDomain++;
-          continue;
-        }
-
-        // 7. 코사인 유사도 계산
-        const similarity = this.cosineSimilarity(
-          sourceEmbedding.embedding,
-          targetEmbedding.embedding
-        );
-
-        // 8. 유사도 임계값 필터링
-        if (similarity < this.options.minSimilarity) {
-          skipLowSimilarity++;
           continue;
         }
 

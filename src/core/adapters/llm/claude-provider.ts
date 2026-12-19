@@ -12,11 +12,13 @@ import {
   type GenerateResponse,
 } from './base-provider';
 import {
+  AI_PROVIDERS,
+  getAnthropicHeaders,
   buildAnthropicBody,
   parseAnthropicResponse,
 } from 'obsidian-llm-shared';
 
-const CLAUDE_API_URL = 'https://api.anthropic.com/v1/messages';
+const CLAUDE_API_URL = `${AI_PROVIDERS.claude.endpoint}/messages`;
 
 export class ClaudeProvider extends BaseProvider {
   async generate(request: GenerateRequest): Promise<GenerateResponse> {
@@ -35,10 +37,7 @@ export class ClaudeProvider extends BaseProvider {
 
       const json = await this.httpRequest(
         CLAUDE_API_URL,
-        {
-          'x-api-key': this.apiKey,
-          'anthropic-version': '2023-06-01',
-        },
+        getAnthropicHeaders(this.apiKey),
         body
       );
 

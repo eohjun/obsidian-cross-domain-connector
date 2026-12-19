@@ -7,6 +7,7 @@ import { Setting, Notice } from 'obsidian';
 import type CrossDomainConnectorPlugin from '../../../main';
 import type { AIProvider } from '../../../core/application/services/ai-service';
 import { testApiKey } from '../../../core/application/services/ai-service';
+import { AI_PROVIDERS } from 'obsidian-llm-shared';
 import { PROVIDER_MODELS } from '../../../types';
 
 export class AISection {
@@ -31,11 +32,7 @@ export class AISection {
           .setValue(this.plugin.settings.ai.provider)
           .onChange(async (value) => {
             this.plugin.settings.ai.provider = value as AIProvider;
-            // 프로바이더 변경 시 기본 모델 설정
-            const models = PROVIDER_MODELS[value as AIProvider];
-            if (models && models.length > 0) {
-              this.plugin.settings.ai.model = models[0].id;
-            }
+            this.plugin.settings.ai.model = AI_PROVIDERS[this.plugin.settings.ai.provider].defaultModel;
             await this.plugin.saveSettings();
             // 설정 화면 새로고침
             this.containerEl.empty();
@@ -141,7 +138,7 @@ export class AISection {
   private getApiKeyDescription(provider: AIProvider): string {
     const descriptions: Record<AIProvider, string> = {
       claude: 'Your Anthropic API key for Claude models',
-      openai: 'Your OpenAI API key. Note: Reasoning models (o1, o3, gpt-5.x) do not support temperature.',
+      openai: 'Your OpenAI API key',
       gemini: 'Your Google AI API key for Gemini models',
       grok: 'Your xAI API key for Grok models',
     };

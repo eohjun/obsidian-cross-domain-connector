@@ -9,6 +9,7 @@ import { OpenAIProvider } from '../../adapters/llm/openai-provider';
 import { GeminiProvider } from '../../adapters/llm/gemini-provider';
 import { GrokProvider } from '../../adapters/llm/grok-provider';
 import { isReasoningModel } from '../../domain/constants/model-configs';
+import { AI_PROVIDERS, getAnthropicHeaders, getOpenAIHeaders, getGrokHeaders } from 'obsidian-llm-shared';
 import { requestUrl } from 'obsidian';
 
 export type AIProvider = 'claude' | 'openai' | 'gemini' | 'grok';
@@ -178,21 +179,8 @@ export class AIService {
    * 간단한 API 호출로 키가 유효한지 확인
    */
   async testApiKey(): Promise<AIResponse> {
-    try {
-      const result = await this.provider.generate({
-        messages: [{ role: 'user', content: 'Hello' }],
-        maxTokens: 10,
-      });
-      return result;
-    } catch (error) {
-      return {
-        success: false,
-        error: {
-          message: error instanceof Error ? error.message : 'Unknown error',
-          code: 'TEST_FAILED',
-        },
-      };
-    }
+    const { provider, apiKeys, model } = this.settings;
+    return testApiKey(provider, apiKeys[provider] ?? '', model);
   }
 }
 
@@ -216,50 +204,16 @@ export async function testApiKey(
   }
 
   try {
-    let valid = false;
-
-    switch (provider) {
-      case 'openai': {
-        const res = await requestUrl({
-          url: 'https://api.openai.com/v1/models',
-          method: 'GET',
-          headers: { Authorization: `Bearer ${apiKey}` },
-        });
-        valid = Array.isArray(res.json?.data);
-        break;
-      }
-      case 'claude': {
-        const res = await requestUrl({
-          url: 'https://api.anthropic.com/v1/models',
-          method: 'GET',
-          headers: {
-            'x-api-key': apiKey,
-            'anthropic-version': '2023-06-01',
-          },
-        });
-        valid = Array.isArray(res.json?.data);
-        break;
-      }
-      case 'gemini': {
-        const res = await requestUrl({
-          url: `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`,
-          method: 'GET',
-        });
-        valid = Array.isArray(res.json?.models);
-        break;
-      }
-      case 'grok': {
-        const res = await requestUrl({
-          url: 'https://api.x.ai/v1/models',
-          method: 'GET',
-          headers: { Authorization: `Bearer ${apiKey}` },
-        });
-        valid = Array.isArray(res.json?.data);
-        break;
-      }
-      default:
-        throw new Error(`Unknown provider: ${provider}`);
-    }
+    const url = `${AI_PROVIDERS[provider].endpoint}/models`;
+    const headers = {
+      openai: getOpenAIHeaders,
+      claude: getAnthropicHeaders,
+      grok: getGrokHeaders,
+    };
+    const res = await requestUrl(provider === 'gemini'
+      ? { url: `${url}?key=${apiKey}`, method: 'GET' }
+      : { url, method: 'GET', headers: headers[provider](apiKey) });
+    const valid = Array.isArray(provider === 'gemini' ? res.json?.models : res.json?.data);
 
     if (valid) {
       return { success: true, content: 'API key is valid' };

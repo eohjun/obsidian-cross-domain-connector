@@ -8,11 +8,13 @@ import {
   type GenerateResponse,
 } from './base-provider';
 import {
+  AI_PROVIDERS,
+  getOpenAIHeaders,
   buildOpenAIBody,
   parseOpenAIResponse,
 } from 'obsidian-llm-shared';
 
-const OPENAI_API_URL = 'https://api.openai.com/v1/chat/completions';
+const OPENAI_API_URL = `${AI_PROVIDERS.openai.endpoint}/chat/completions`;
 
 export class OpenAIProvider extends BaseProvider {
   async generate(request: GenerateRequest): Promise<GenerateResponse> {
@@ -31,7 +33,7 @@ export class OpenAIProvider extends BaseProvider {
 
       const json = await this.httpRequest(
         OPENAI_API_URL,
-        { Authorization: `Bearer ${this.apiKey}` },
+        getOpenAIHeaders(this.apiKey),
         body
       );
 

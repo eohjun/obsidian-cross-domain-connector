@@ -13,11 +13,13 @@ import {
   type GenerateResponse,
 } from './base-provider';
 import {
+  AI_PROVIDERS,
+  getGrokHeaders,
   buildGrokBody,
   parseGrokResponse,
 } from 'obsidian-llm-shared';
 
-const GROK_API_URL = 'https://api.x.ai/v1/chat/completions';
+const GROK_API_URL = `${AI_PROVIDERS.grok.endpoint}/chat/completions`;
 
 export class GrokProvider extends BaseProvider {
   async generate(request: GenerateRequest): Promise<GenerateResponse> {
@@ -36,7 +38,7 @@ export class GrokProvider extends BaseProvider {
 
       const json = await this.httpRequest(
         GROK_API_URL,
-        { Authorization: `Bearer ${this.apiKey}` },
+        getGrokHeaders(this.apiKey),
         body
       );
 
