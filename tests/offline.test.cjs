@@ -191,3 +191,53 @@ test('migrate known tiers once and keep custom IDs and Grok effort on restart', 
   await new api.AIService(plugin.settings.ai).simpleGenerate('topic');
   assert.equal(JSON.parse(request.body).reasoning_effort, 'none');
 });
+
+test('a partial link stays retryable and a retry writes only the missing direction', async () => {
+  const { LinkCreationService } = load("export * from './src/core/application/services/link-creation-service'");
+  const source = { basename: 'A' }, target = { basename: 'B' };
+  const heading = '### 🔗 연결된 노트\n';
+  const notes = new Map([[source, heading], [target, 'No section']]);
+  const writes = [];
+  const service = new LinkCreationService({
+    read: async file => notes.get(file),
+    modify: async (file, text) => { writes.push(file); notes.set(file, text); },
+  });
+  const link = () => service.addBidirectionalLink(source, target, 'Reason');
+  const partial = await link();
+  assert.deepEqual(writes, [source]);
+  assert.equal(partial.success, false);
+  assert.match(partial.message, /A → B.*저장됨/);
+  assert.match(partial.message, /B → A.*실패.*섹션/);
+  const first = notes.get(source);
+  assert.equal((await link()).success, false);
+  notes.set(target, heading);
+  assert.equal((await link()).success, true);
+  assert.equal(notes.get(source), first);
+  assert.ok(first.includes('- [[B]] • 연결 직관 — Reason'));
+  assert.ok(notes.get(target).includes('- [[A]] • 연결 직관 — Reason'));
+  assert.equal((await link()).success, true);
+  assert.deepEqual(writes, [source, target]);
+  notes.set(source, heading);
+  assert.equal((await link()).success, true);
+  assert.deepEqual(writes, [source, target, source]);
+});
+
+test('a first-side failure leaves the other file alone and normal linking still writes both', async () => {
+  const { LinkCreationService } = load("export * from './src/core/application/services/link-creation-service'");
+  const source = { basename: 'A' }, target = { basename: 'B' };
+  const writes = [];
+  let ready = false;
+  const service = new LinkCreationService({
+    read: async file => file === source && !ready ? '' : '### 🔗 연결된 노트',
+    modify: async file => writes.push(file),
+  });
+  const link = () => service.addBidirectionalLink(source, target, 'Reason');
+  const failure = await link();
+  assert.equal(failure.success, false);
+  assert.match(failure.message, /A → B.*실패/);
+  assert.match(failure.message, /B → A.*시도하지/);
+  assert.deepEqual(writes, []);
+  ready = true;
+  assert.deepEqual(await link(), { success: true, message: '양방향 연결이 추가되었습니다.' });
+  assert.deepEqual(writes, [source, target]);
+});

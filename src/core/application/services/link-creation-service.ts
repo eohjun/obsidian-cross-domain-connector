@@ -36,9 +36,18 @@ export class LinkCreationService {
   async addLinkToNote(
     sourceFile: TFile,
     linkInfo: LinkInfo
-  ): Promise<LinkCreationResult> {
+  ): Promise<LinkCreationResult & { alreadyLinked?: boolean }> {
     try {
       const content = await this.vault.read(sourceFile);
+
+      // A previous attempt may have saved only this direction.
+      if (content.includes(`[[${linkInfo.targetTitle}]]`)) {
+        return {
+          success: false,
+          alreadyLinked: true,
+          message: `"${linkInfo.targetTitle}" 링크가 이미 존재합니다.`,
+        };
+      }
 
       // '연결된 노트' 섹션 찾기 (PKM Note Recommender와 동일한 형식: ### 🔗 연결된 노트)
       const CONNECTED_NOTES_HEADING = '### 🔗 연결된 노트';
@@ -55,14 +64,6 @@ export class LinkCreationService {
       // analogy에서 줄바꿈 제거 (한 줄로 유지)
       const cleanReason = linkInfo.reason.replace(/\n+/g, ' ').trim();
       const newLink = `- [[${linkInfo.targetTitle}]] • 연결 직관 — ${cleanReason}`;
-
-      // 이미 동일한 링크가 있는지 확인
-      if (content.includes(`[[${linkInfo.targetTitle}]]`)) {
-        return {
-          success: false,
-          message: `"${linkInfo.targetTitle}" 링크가 이미 존재합니다.`,
-        };
-      }
 
       // 섹션 범위 찾기
       const afterHeading = sectionIndex + CONNECTED_NOTES_HEADING.length;
@@ -134,8 +135,13 @@ export class LinkCreationService {
       reason,
     });
 
-    if (!sourceResult.success) {
-      return sourceResult;
+    const forward = `${sourceFile.basename} → ${targetFile.basename}`;
+    const reverse = `${targetFile.basename} → ${sourceFile.basename}`;
+    if (!sourceResult.success && !sourceResult.alreadyLinked) {
+      return {
+        success: false,
+        message: `${forward} 저장 실패. ${sourceResult.message}\n${reverse} 저장을 시도하지 않았습니다.`,
+      };
     }
 
     // 타겟 → 소스 링크 추가
@@ -144,16 +150,16 @@ export class LinkCreationService {
       reason,
     });
 
-    if (!targetResult.success) {
-      return {
-        success: true, // 소스는 성공
-        message: `소스 노트에 연결 추가됨. 타겟 노트: ${targetResult.message}`,
-      };
+    if (sourceResult.success && targetResult.success) {
+      return { success: true, message: '양방향 연결이 추가되었습니다.' };
     }
 
+    const sourceStatus = sourceResult.alreadyLinked ? '이미 연결됨' : '저장됨';
+    const targetStatus = targetResult.alreadyLinked ? '이미 연결됨'
+      : targetResult.success ? '저장됨' : `저장 실패. ${targetResult.message}`;
     return {
-      success: true,
-      message: '양방향 연결이 추가되었습니다.',
+      success: targetResult.success || !!targetResult.alreadyLinked,
+      message: `${forward} ${sourceStatus}\n${reverse} ${targetStatus}`,
     };
   }
 }
